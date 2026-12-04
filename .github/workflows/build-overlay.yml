@@ -17,23 +17,27 @@ jobs:
         with:
           ref: build/stream-stat-overlay
 
-      - name: Restore project archive
+      - name: Recover project archive
         shell: bash
         run: |
           set -euxo pipefail
           mkdir -p /tmp/restored
-          cat .bundle/part-*.b64 | tr -d '\n\r ' | base64 --decode > /tmp/project.zip
-          unzip -q /tmp/project.zip -d /tmp/restored
-          echo "Restored files:"
-          find /tmp/restored -maxdepth 7 -type f | sort | head -300
+          cat .bundle/part-*.b64 | tr -d '\n\r ' | base64 --decode > /tmp/project-broken.zip
+          zip -FF /tmp/project-broken.zip --out /tmp/project-recovered.zip
+          unzip -q /tmp/project-recovered.zip -d /tmp/restored || true
+          echo "Recovered files:"
+          find /tmp/restored -maxdepth 8 -type f | sort | head -300
           echo "Build files:"
           find /tmp/restored \( -name build.gradle -o -name build.gradle.kts \) -print
+          echo "Recovered archive details:"
+          file /tmp/project-recovered.zip || true
+          unzip -t /tmp/project-recovered.zip || true
 
-      - name: Set up Java
+      - name: Set up Java 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
