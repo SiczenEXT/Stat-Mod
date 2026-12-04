@@ -66,8 +66,11 @@ public final class StreamStatOverlayClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openMenuKey.consumeClick()) {
-                client.gui.setScreen(new StreamStatScreen());
+                if (client.player != null && client.screen == null) {
+                    client.setScreen(new StreamStatScreen());
+                }
             }
+
             if (client.level == null || client.player == null) {
                 PENDING.clear();
                 return;
