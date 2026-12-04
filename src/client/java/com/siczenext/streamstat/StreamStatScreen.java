@@ -12,7 +12,6 @@ public final class StreamStatScreen extends Screen {
 
     private EditBox labelBox;
     private EditBox blockBox;
-
     private EditBox textColorBox;
     private EditBox textSizeBox;
     private EditBox backgroundColorBox;
@@ -23,27 +22,29 @@ public final class StreamStatScreen extends Screen {
 
     private StreamStatScreen(int tab, int selected) {
         super(Component.literal("Stream Stat Overlay"));
-        this.tab = tab;
+        this.tab = Math.max(0, Math.min(2, tab));
         this.selected = selected;
     }
 
     @Override
     protected void init() {
-        int center = this.width / 2;
+        // Always initialize a valid selected entry before creating any controls.
+        currentEntry();
 
+        int center = this.width / 2;
         addButton("Counters", center - 190, 40, 120, () -> changeTab(0));
         addButton("Position", center - 60, 40, 120, () -> changeTab(1));
         addButton("Customization", center + 70, 40, 120, () -> changeTab(2));
 
-        if (tab == 0) initCounters(center);
-        else if (tab == 1) initPosition(center);
-        else initCustomization(center);
+        if (tab == 0) {
+            initCounters(center);
+        } else if (tab == 1) {
+            initPosition(center);
+        } else {
+            initCustomization(center);
+        }
 
-        addButton("Done", center - 50, this.height - 38, 100, () -> {
-            saveFields();
-            StreamStatConfig.save();
-            this.minecraft.gui.setScreen(null);
-        });
+        addButton("Done", center - 50, this.height - 38, 100, () -> closeMenu());
     }
 
     private void initCounters(int center) {
@@ -54,10 +55,12 @@ public final class StreamStatScreen extends Screen {
         addButton("Add Counter", center + 5, 100, 100, this::addCounter);
         addButton("Remove", center + 112, 100, 88, this::removeCounter);
 
-        labelBox = addEditBox(entry.label, center - 205, 170, 195, "Deepslate");
-        blockBox = addEditBox(entry.blockId, center + 10, 170, 195, "minecraft:deepslate");
+        addButton("Reset Count", center - 85, 137, 170, () -> resetCount());
 
-        addButton("Tracking: " + modeName(entry.mode), center - 205, 225, 195, () -> {
+        labelBox = addEditBox(entry.label, center - 205, 190, 195, "Deepslate");
+        blockBox = addEditBox(entry.blockId, center + 10, 190, 195, "minecraft:deepslate");
+
+        addButton("Tracking: " + modeName(entry.mode), center - 205, 240, 195, () -> {
             saveFields();
             StreamStatConfig.Entry active = currentEntry();
             active.mode = "MINED".equalsIgnoreCase(active.mode) ? "PLACED" : "MINED";
@@ -66,19 +69,24 @@ public final class StreamStatScreen extends Screen {
     }
 
     private void initPosition(int center) {
-        StreamStatConfig.Data cfg = StreamStatConfig.DATA;
+        StreamStatConfig.Entry entry = currentEntry();
 
-        addButton(anchorButtonLabel("TOP_LEFT", "Top Left"), center - 195, 145, 185,
-                () -> setAnchor("TOP_LEFT"));
-        addButton(anchorButtonLabel("TOP_RIGHT", "Top Right"), center + 10, 145, 185,
-                () -> setAnchor("TOP_RIGHT"));
-        addButton(anchorButtonLabel("BOTTOM_LEFT", "Bottom Left"), center - 195, 180, 185,
-                () -> setAnchor("BOTTOM_LEFT"));
-        addButton(anchorButtonLabel("BOTTOM_RIGHT", "Bottom Right"), center + 10, 180, 185,
-                () -> setAnchor("BOTTOM_RIGHT"));
+        addButton("Previous Counter", center - 170, 100, 150, () -> switchEntry(-1));
+        addButton("Next Counter", center + 20, 100, 150, () -> switchEntry(1));
 
-        addButton("Reset Margin", center - 85, 235, 170, () -> {
-            cfg.margin = 8;
+        addButton(anchorButtonLabel(entry, "TOP_LEFT", "Top Left"),
+                center - 195, 160, 185, () -> setAnchor("TOP_LEFT"));
+        addButton(anchorButtonLabel(entry, "TOP_RIGHT", "Top Right"),
+                center + 10, 160, 185, () -> setAnchor("TOP_RIGHT"));
+        addButton(anchorButtonLabel(entry, "BOTTOM_LEFT", "Bottom Left"),
+                center - 195, 195, 185, () -> setAnchor("BOTTOM_LEFT"));
+        addButton(anchorButtonLabel(entry, "BOTTOM_RIGHT", "Bottom Right"),
+                center + 10, 195, 185, () -> setAnchor("BOTTOM_RIGHT"));
+
+        addButton("Reset This Counter Position", center - 100, 245, 200, () -> {
+            StreamStatConfig.Entry active = currentEntry();
+            active.anchor = "TOP_LEFT";
+            active.margin = 8;
             StreamStatConfig.save();
             openSame();
         });
@@ -99,14 +107,15 @@ public final class StreamStatScreen extends Screen {
         backgroundColorBox = addEditBox(hex(cfg.backgroundColor), center + 10, 195, 185, "#202020");
     }
 
-    private String anchorButtonLabel(String anchor, String label) {
-        return (anchor.equalsIgnoreCase(StreamStatConfig.DATA.anchor) ? "[Selected] " : "") + label;
+    private String anchorButtonLabel(StreamStatConfig.Entry entry, String anchor, String label) {
+        return anchor.equalsIgnoreCase(entry.anchor) ? "[Selected] " + label : label;
     }
 
     private void setAnchor(String anchor) {
         saveFields();
-        StreamStatConfig.DATA.anchor = anchor;
-        StreamStatConfig.DATA.margin = 8;
+        StreamStatConfig.Entry entry = currentEntry();
+        entry.anchor = anchor;
+        entry.margin = 8;
         StreamStatConfig.save();
         openSame();
     }
@@ -157,23 +166,29 @@ public final class StreamStatScreen extends Screen {
         openSame();
     }
 
-    private void openSame() {
+    private void resetCount() {
+        saveFields();
+        currentEntry().count = 0;
         StreamStatConfig.save();
+        openSame();
+    }
+
+    private void openSame() {
+        saveFields();
         this.minecraft.gui.setScreen(new StreamStatScreen(tab, selected));
     }
 
     private StreamStatConfig.Entry currentEntry() {
+        if (StreamStatConfig.DATA.entries == null) {
+            StreamStatConfig.DATA.entries = new java.util.ArrayList<>();
+        }
         if (StreamStatConfig.DATA.entries.isEmpty()) {
             StreamStatConfig.DATA.entries.add(new StreamStatConfig.Entry());
         }
         selected = Math.max(0, Math.min(selected, StreamStatConfig.DATA.entries.size() - 1));
-        return StreamStatConfig.DATA.entries.get(selected);
-    }
-
-    private String currentPreviewText() {
-        StreamStatConfig.Entry entry = currentEntry();
-        String label = (entry.label == null || entry.label.isBlank()) ? "Stat" : entry.label;
-        return label + " : " + entry.count;
+        StreamStatConfig.Entry entry = StreamStatConfig.DATA.entries.get(selected);
+        if (entry.anchor == null || entry.anchor.isBlank()) entry.anchor = "TOP_LEFT";
+        return entry;
     }
 
     private void saveFields() {
@@ -182,7 +197,9 @@ public final class StreamStatScreen extends Screen {
 
         if (blockBox != null) {
             String block = blockBox.getValue().trim().toLowerCase();
-            entry.blockId = block.contains(":") ? block : "minecraft:" + block;
+            if (!block.isBlank()) {
+                entry.blockId = block.contains(":") ? block : "minecraft:" + block;
+            }
         }
 
         StreamStatConfig.Data cfg = StreamStatConfig.DATA;
@@ -193,6 +210,11 @@ public final class StreamStatScreen extends Screen {
         }
 
         StreamStatConfig.save();
+    }
+
+    private void closeMenu() {
+        saveFields();
+        this.minecraft.gui.setScreen(null);
     }
 
     private static String modeName(String mode) {
@@ -246,17 +268,18 @@ public final class StreamStatScreen extends Screen {
         if (tab == 0) {
             graphics.text(this.font, Component.literal("Choose a label, block ID and what to count."),
                     this.width / 2 - 205, 75, 0xFFDDDDDD, false);
-            graphics.text(this.font, Component.literal("Counters: " + (selected + 1) + "/" + StreamStatConfig.DATA.entries.size()),
+            graphics.text(this.font, Component.literal("Counter " + (selected + 1) + " of " + StreamStatConfig.DATA.entries.size()),
                     this.width / 2 - 205, 85, 0xFFBBBBBB, false);
-            graphics.text(this.font, Component.literal("Overlay name"), this.width / 2 - 205, 151, 0xFFFFFFFF, false);
-            graphics.text(this.font, Component.literal("Block ID"), this.width / 2 + 10, 151, 0xFFFFFFFF, false);
+            graphics.text(this.font, Component.literal("Overlay name"), this.width / 2 - 205, 171, 0xFFFFFFFF, false);
+            graphics.text(this.font, Component.literal("Block ID"), this.width / 2 + 10, 171, 0xFFFFFFFF, false);
         } else if (tab == 1) {
-            graphics.text(this.font, Component.literal("Choose the screen corner for your HUD."),
-                    this.width / 2 - 180, 85, 0xFFFFFFFF, false);
-            graphics.text(this.font, Component.literal("The HUD stays 8 pixels from the selected corner."),
-                    this.width / 2 - 180, 108, 0xFFBBBBBB, false);
-            graphics.text(this.font, Component.literal("Current: " + StreamStatConfig.DATA.anchor.replace('_', ' ')),
-                    this.width / 2 - 180, 270, 0xFFBBBBBB, false);
+            StreamStatConfig.Entry entry = currentEntry();
+            graphics.text(this.font, Component.literal("Position for: " + entry.label),
+                    this.width / 2 - 170, 75, 0xFFFFFFFF, false);
+            graphics.text(this.font, Component.literal("Each counter can use a different corner."),
+                    this.width / 2 - 170, 85, 0xFFBBBBBB, false);
+            graphics.text(this.font, Component.literal("Selected position: " + entry.anchor.replace('_', ' ')),
+                    this.width / 2 - 170, 280, 0xFFBBBBBB, false);
         } else {
             graphics.text(this.font, Component.literal("Text Colour"), this.width / 2 - 195, 106, 0xFFFFFFFF, false);
             graphics.text(this.font, Component.literal("Text Size (pixels, 6-36)"),
