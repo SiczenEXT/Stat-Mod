@@ -1,0 +1,101 @@
+package com.siczenext.streamstat;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+
+public final class StreamStatOverlayClient implements ClientModInitializer {
+    private static final List<PendingPlacement> PENDING = new ArrayList<>();
+    private static KeyMapping openMenuKey;
+
+    @Override
+    public void onInitializeClient() {
+        StreamStatConfig.save();
+
+        KeyMapping.Category category = KeyMapping.Category.register(
+                Identifier.fromNamespaceAndPath("streamstat", "general"));
+        openMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.streamstat.open_config",
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_O,
+                category
+        ));
+
+        HudElementRegistry.attachElementBefore(
+                VanillaHudElements.CHAT,
+                Identifier.fromNamespaceAndPath("streamstat", "stat_overlay"),
+                StatHudRenderer::render
+        );
+
+        ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> {
+            if (player == Minecraft.getInstance().player) {
+                StreamStatConfig.increment(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), "MINED");
+            }
+        });
+
+        UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
+            Minecraft client = Minecraft.getInstance();
+            if (level.isClientSide() && player == client.player) {
+                ItemStack held = player.getItemInHand(hand);
+                if (held.getItem() instanceof BlockItem blockItem) {
+                    BlockPos destination = hitResult.getBlockPos().relative(hitResult.getDirection());
+                    PENDING.add(new PendingPlacement(destination, blockItem.getBlock(), 6));
+                }
+            }
+            return InteractionResult.PASS;
+        });
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (openMenuKey.consumeClick()) {
+                client.gui.setScreen(new StreamStatScreen());
+            }
+            if (client.level == null || client.player == null) {
+                PENDING.clear();
+                return;
+            }
+
+            Iterator<PendingPlacement> iterator = PENDING.iterator();
+            while (iterator.hasNext()) {
+                PendingPlacement pending = iterator.next();
+                BlockState placedState = client.level.getBlockState(pending.position);
+                if (placedState.is(pending.block)) {
+                    StreamStatConfig.increment(BuiltInRegistries.BLOCK.getKey(pending.block).toString(), "PLACED");
+                    iterator.remove();
+                } else if (--pending.ticksLeft <= 0) {
+                    iterator.remove();
+                }
+            }
+        });
+    }
+
+    private static final class PendingPlacement {
+        private final BlockPos position;
+        private final Block block;
+        private int ticksLeft;
+
+        private PendingPlacement(BlockPos position, Block block, int ticksLeft) {
+            this.position = position;
+            this.block = block;
+            this.ticksLeft = ticksLeft;
+        }
+    }
+}

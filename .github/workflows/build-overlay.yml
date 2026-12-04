@@ -12,26 +12,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout archived project
+      - name: Checkout source
         uses: actions/checkout@v4
-        with:
-          ref: build/stream-stat-overlay
-
-      - name: Recover project archive
-        shell: bash
-        run: |
-          set -euxo pipefail
-          mkdir -p /tmp/restored
-          cat .bundle/part-*.b64 | tr -d '\n\r ' | base64 --decode > /tmp/project-broken.zip
-          zip -FF /tmp/project-broken.zip --out /tmp/project-recovered.zip
-          unzip -q /tmp/project-recovered.zip -d /tmp/restored || true
-          echo "Recovered files:"
-          find /tmp/restored -maxdepth 8 -type f | sort | head -300
-          echo "Build files:"
-          find /tmp/restored \( -name build.gradle -o -name build.gradle.kts \) -print
-          echo "Recovered archive details:"
-          file /tmp/project-recovered.zip || true
-          unzip -t /tmp/project-recovered.zip || true
 
       - name: Set up Java 25
         uses: actions/setup-java@v4
@@ -39,33 +21,26 @@ jobs:
           distribution: temurin
           java-version: '25'
 
-      - name: Set up Gradle
+      - name: Set up Gradle 9.6
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
 
-      - name: Build mod
+      - name: Add Nunito font and OFL license
         shell: bash
         run: |
           set -euxo pipefail
-          BUILD_FILE="$(find /tmp/restored \( -name build.gradle -o -name build.gradle.kts \) -print -quit)"
-          test -n "$BUILD_FILE"
-          PROJECT_DIR="$(dirname "$BUILD_FILE")"
-          cd "$PROJECT_DIR"
-          gradle --no-daemon clean build
-          mkdir -p "$GITHUB_WORKSPACE/output"
-          find build/libs -maxdepth 1 -type f -name '*.jar' -exec cp {} "$GITHUB_WORKSPACE/output/" \;
+          mkdir -p src/main/resources/assets/streamstat/font
+          curl -fL --retry 3 'https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf' -o src/main/resources/assets/streamstat/font/nunito.ttf
+          curl -fL --retry 3 'https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/OFL.txt' -o src/main/resources/assets/streamstat/font/OFL-Nunito.txt
+          file src/main/resources/assets/streamstat/font/nunito.ttf
+
+      - name: Build mod
+        run: gradle --no-daemon clean build
 
       - name: Upload mod JAR
-        if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: stream-stat-overlay-jar
-          path: output/*.jar
+          name: stream-stat-overlay-1.0.0-mc26.3-fabric
+          path: build/libs/stream-stat-overlay-1.0.0.jar
           if-no-files-found: error
-
-      - name: Upload restored source for inspection
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: stream-stat-overlay-restored-source
-          path: /tmp/restored/
-          if-no-files-found: warn

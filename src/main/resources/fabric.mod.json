@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "streamstat",
+  "version": "${version}",
+  "name": "Stream Stat Overlay",
+  "description": "Customizable text HUD counters for blocks placed and mined.",
+  "authors": ["SiczenEXT"],
+  "contact": {
+    "sources": "https://github.com/SiczenEXT/Stat-Mod"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.siczenext.streamstat.StreamStatOverlayClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
