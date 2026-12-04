@@ -2,7 +2,7 @@
   "providers": [
     {
       "type": "ttf",
-      "file": "streamstat:nunito.ttf",
+      "file": "streamstat:font/nunito.ttf",
       "shift": [0.0, 0.0],
       "size": 11.0,
       "oversample": 2.0
