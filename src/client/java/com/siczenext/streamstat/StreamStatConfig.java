@@ -21,16 +21,6 @@ public final class StreamStatConfig {
         public List<Entry> entries = new ArrayList<>();
         public int x = 24;
         public int y = 24;
-        public int textColor = 0xFFFFFFFF;
-        public int textSize = 16;
-        public String weight = "Bold";
-        public int shadowX = 2;
-        public int shadowY = 2;
-        public int shadowZ = 1;
-        public int shadowColor = 0xAA000000;
-        public boolean solidBackground = true;
-        public int backgroundColor = 0x99000000;
-        public int backgroundOpacity = 150;
     }
 
     public static final class Entry {
@@ -53,6 +43,7 @@ public final class StreamStatConfig {
         } catch (Exception e) {
             System.err.println("[Stream Stat Overlay] Could not load config: " + e.getMessage());
         }
+
         Data fresh = new Data();
         fresh.entries.add(new Entry());
         return fresh;
