@@ -192,7 +192,7 @@ public final class StreamStatScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        this.extractBackground(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
 
         graphics.text(this.font, Component.literal("STREAM STAT OVERLAY"), this.width / 2 - 85, 14, 0xFFFFFFFF, true);
         graphics.text(this.font, Component.literal("Press O in-game to open this menu"), this.width / 2 - 100,
@@ -214,6 +214,5 @@ public final class StreamStatScreen extends Screen {
                     StreamStatConfig.DATA.x, StreamStatConfig.DATA.y, 0xFFFFFFFF, true);
         }
 
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
 }
