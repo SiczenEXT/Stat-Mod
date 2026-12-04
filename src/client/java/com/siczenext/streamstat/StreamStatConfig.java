@@ -20,11 +20,7 @@ public final class StreamStatConfig {
     public static final class Data {
         public List<Entry> entries = new ArrayList<>();
 
-        // The HUD is anchored to a screen corner with an 8-pixel safe margin.
-        public String anchor = "TOP_LEFT";
-        public int margin = 8;
-
-        // Vanilla font appearance. Text size is measured in pixels (vanilla font is 9 px tall).
+        // Shared appearance settings.
         public int textColor = 0xFFFFFFFF;
         public int textSize = 9;
         public boolean solidBackground = false;
@@ -36,6 +32,10 @@ public final class StreamStatConfig {
         public String blockId = "minecraft:deepslate";
         public String mode = "MINED";
         public int count = 0;
+
+        // Each counter has its own position.
+        public String anchor = "TOP_LEFT";
+        public int margin = 8;
     }
 
     private static Data load() {
@@ -45,8 +45,13 @@ public final class StreamStatConfig {
                 if (loaded != null) {
                     if (loaded.entries == null) loaded.entries = new ArrayList<>();
                     if (loaded.entries.isEmpty()) loaded.entries.add(new Entry());
-                    if (loaded.anchor == null || loaded.anchor.isBlank()) loaded.anchor = "TOP_LEFT";
+
                     loaded.textSize = Math.max(6, Math.min(36, loaded.textSize));
+                    for (Entry entry : loaded.entries) {
+                        if (entry == null) continue;
+                        if (entry.anchor == null || entry.anchor.isBlank()) entry.anchor = "TOP_LEFT";
+                        entry.margin = Math.max(0, Math.min(64, entry.margin));
+                    }
                     return loaded;
                 }
             }
