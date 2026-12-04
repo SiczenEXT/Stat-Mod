@@ -1,0 +1,67 @@
+name: Build Stream Stat Overlay
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout archived project
+        uses: actions/checkout@v4
+        with:
+          ref: build/stream-stat-overlay
+
+      - name: Restore project archive
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/restored
+          cat .bundle/part-*.b64 | tr -d '\n\r ' | base64 --decode > /tmp/project.zip
+          unzip -q /tmp/project.zip -d /tmp/restored
+          echo "Restored files:"
+          find /tmp/restored -maxdepth 7 -type f | sort | head -300
+          echo "Build files:"
+          find /tmp/restored \( -name build.gradle -o -name build.gradle.kts \) -print
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build mod
+        shell: bash
+        run: |
+          set -euxo pipefail
+          BUILD_FILE="$(find /tmp/restored \( -name build.gradle -o -name build.gradle.kts \) -print -quit)"
+          test -n "$BUILD_FILE"
+          PROJECT_DIR="$(dirname "$BUILD_FILE")"
+          cd "$PROJECT_DIR"
+          gradle --no-daemon clean build
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          find build/libs -maxdepth 1 -type f -name '*.jar' -exec cp {} "$GITHUB_WORKSPACE/output/" \;
+
+      - name: Upload mod JAR
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stream-stat-overlay-jar
+          path: output/*.jar
+          if-no-files-found: error
+
+      - name: Upload restored source for inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stream-stat-overlay-restored-source
+          path: /tmp/restored/
+          if-no-files-found: warn
