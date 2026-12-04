@@ -1,7 +1,5 @@
 package com.siczenext.streamstat;
 
-import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -11,9 +9,13 @@ import net.minecraft.network.chat.Component;
 public final class StreamStatScreen extends Screen {
     private int tab;
     private int selected;
+
     private EditBox labelBox;
     private EditBox blockBox;
-    private boolean dragging;
+
+    private EditBox textColorBox;
+    private EditBox textSizeBox;
+    private EditBox backgroundColorBox;
 
     public StreamStatScreen() {
         this(0, 0);
@@ -29,11 +31,13 @@ public final class StreamStatScreen extends Screen {
     protected void init() {
         int center = this.width / 2;
 
-        addButton("Counters", center - 125, 40, 120, () -> changeTab(0));
-        addButton("Position", center + 5, 40, 120, () -> changeTab(1));
+        addButton("Counters", center - 190, 40, 120, () -> changeTab(0));
+        addButton("Position", center - 60, 40, 120, () -> changeTab(1));
+        addButton("Customization", center + 70, 40, 120, () -> changeTab(2));
 
         if (tab == 0) initCounters(center);
-        else initPosition(center);
+        else if (tab == 1) initPosition(center);
+        else initCustomization(center);
 
         addButton("Done", center - 50, this.height - 38, 100, () -> {
             saveFields();
@@ -62,44 +66,49 @@ public final class StreamStatScreen extends Screen {
     }
 
     private void initPosition(int center) {
-        addButton("Reset Position", center - 85, 100, 170, () -> {
-            StreamStatConfig.DATA.x = 24;
-            StreamStatConfig.DATA.y = 24;
+        StreamStatConfig.Data cfg = StreamStatConfig.DATA;
+
+        addButton(anchorButtonLabel("TOP_LEFT", "Top Left"), center - 195, 145, 185,
+                () -> setAnchor("TOP_LEFT"));
+        addButton(anchorButtonLabel("TOP_RIGHT", "Top Right"), center + 10, 145, 185,
+                () -> setAnchor("TOP_RIGHT"));
+        addButton(anchorButtonLabel("BOTTOM_LEFT", "Bottom Left"), center - 195, 180, 185,
+                () -> setAnchor("BOTTOM_LEFT"));
+        addButton(anchorButtonLabel("BOTTOM_RIGHT", "Bottom Right"), center + 10, 180, 185,
+                () -> setAnchor("BOTTOM_RIGHT"));
+
+        addButton("Reset Margin", center - 85, 235, 170, () -> {
+            cfg.margin = 8;
             StreamStatConfig.save();
             openSame();
         });
+    }
 
-        ScreenMouseEvents.afterMouseClick(this).register((screen, event, consumed) -> {
-            if (consumed || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
+    private void initCustomization(int center) {
+        StreamStatConfig.Data cfg = StreamStatConfig.DATA;
 
-            StreamStatConfig.Data cfg = StreamStatConfig.DATA;
-            int previewWidth = Math.max(70, this.font.width(currentPreviewText()) + 8);
-            int previewHeight = 12;
-            double mouseX = event.x();
-            double mouseY = event.y();
+        textColorBox = addEditBox(hex(cfg.textColor), center - 195, 125, 185, "#FFFFFF");
+        textSizeBox = addEditBox(String.valueOf(cfg.textSize), center + 10, 125, 185, "9");
 
-            if (mouseX >= cfg.x && mouseX <= cfg.x + previewWidth
-                    && mouseY >= cfg.y && mouseY <= cfg.y + previewHeight) {
-                dragging = true;
-                return true;
-            }
-            return false;
-        });
+        addButton("Background: " + (cfg.solidBackground ? "Solid" : "Transparent"),
+                center - 195, 195, 185, () -> {
+                    saveFields();
+                    cfg.solidBackground = !cfg.solidBackground;
+                    openSame();
+                });
+        backgroundColorBox = addEditBox(hex(cfg.backgroundColor), center + 10, 195, 185, "#202020");
+    }
 
-        ScreenMouseEvents.afterMouseDrag(this).register((screen, event, deltaX, deltaY, consumed) -> {
-            if (!dragging) return false;
+    private String anchorButtonLabel(String anchor, String label) {
+        return (anchor.equalsIgnoreCase(StreamStatConfig.DATA.anchor) ? "[Selected] " : "") + label;
+    }
 
-            StreamStatConfig.Data cfg = StreamStatConfig.DATA;
-            cfg.x = Math.max(0, Math.min(this.width - 40, cfg.x + (int) Math.round(deltaX)));
-            cfg.y = Math.max(0, Math.min(this.height - 20, cfg.y + (int) Math.round(deltaY)));
-            StreamStatConfig.save();
-            return true;
-        });
-
-        ScreenMouseEvents.afterMouseRelease(this).register((screen, event, consumed) -> {
-            dragging = false;
-            return false;
-        });
+    private void setAnchor(String anchor) {
+        saveFields();
+        StreamStatConfig.DATA.anchor = anchor;
+        StreamStatConfig.DATA.margin = 8;
+        StreamStatConfig.save();
+        openSame();
     }
 
     private void addButton(String text, int x, int y, int width, Runnable action) {
@@ -176,11 +185,46 @@ public final class StreamStatScreen extends Screen {
             entry.blockId = block.contains(":") ? block : "minecraft:" + block;
         }
 
+        StreamStatConfig.Data cfg = StreamStatConfig.DATA;
+        if (textColorBox != null) cfg.textColor = parseHex(textColorBox.getValue(), cfg.textColor);
+        if (textSizeBox != null) cfg.textSize = clamp(parseInt(textSizeBox.getValue(), cfg.textSize), 6, 36);
+        if (backgroundColorBox != null) {
+            cfg.backgroundColor = parseHex(backgroundColorBox.getValue(), cfg.backgroundColor) | 0xFF000000;
+        }
+
         StreamStatConfig.save();
     }
 
     private static String modeName(String mode) {
         return "PLACED".equalsIgnoreCase(mode) ? "Block Placed" : "Block Mined";
+    }
+
+    private static int parseInt(String value, int fallback) {
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (Exception ignored) {
+            return fallback;
+        }
+    }
+
+    private static int parseHex(String value, int fallback) {
+        try {
+            String clean = value.trim().replace("#", "");
+            if (clean.startsWith("0x") || clean.startsWith("0X")) clean = clean.substring(2);
+            if (clean.length() == 8) return (int) Long.parseLong(clean, 16);
+            if (clean.length() == 6) return (int) (0xFF000000L | Long.parseLong(clean, 16));
+        } catch (Exception ignored) {
+            // Keep the last valid color.
+        }
+        return fallback;
+    }
+
+    private static String hex(int color) {
+        return String.format("#%06X", color & 0x00FFFFFF);
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     @Override
@@ -194,9 +238,10 @@ public final class StreamStatScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
 
-        graphics.text(this.font, Component.literal("STREAM STAT OVERLAY"), this.width / 2 - 85, 14, 0xFFFFFFFF, true);
-        graphics.text(this.font, Component.literal("Press O in-game to open this menu"), this.width / 2 - 100,
-                this.height - 60, 0xFFBBBBBB, false);
+        graphics.text(this.font, Component.literal("STREAM STAT OVERLAY"),
+                this.width / 2 - 85, 14, 0xFFFFFFFF, true);
+        graphics.text(this.font, Component.literal("Press O in-game to open this menu"),
+                this.width / 2 - 100, this.height - 60, 0xFFBBBBBB, false);
 
         if (tab == 0) {
             graphics.text(this.font, Component.literal("Choose a label, block ID and what to count."),
@@ -205,14 +250,22 @@ public final class StreamStatScreen extends Screen {
                     this.width / 2 - 205, 85, 0xFFBBBBBB, false);
             graphics.text(this.font, Component.literal("Overlay name"), this.width / 2 - 205, 151, 0xFFFFFFFF, false);
             graphics.text(this.font, Component.literal("Block ID"), this.width / 2 + 10, 151, 0xFFFFFFFF, false);
+        } else if (tab == 1) {
+            graphics.text(this.font, Component.literal("Choose the screen corner for your HUD."),
+                    this.width / 2 - 180, 85, 0xFFFFFFFF, false);
+            graphics.text(this.font, Component.literal("The HUD stays 8 pixels from the selected corner."),
+                    this.width / 2 - 180, 108, 0xFFBBBBBB, false);
+            graphics.text(this.font, Component.literal("Current: " + StreamStatConfig.DATA.anchor.replace('_', ' ')),
+                    this.width / 2 - 180, 270, 0xFFBBBBBB, false);
         } else {
-            graphics.text(this.font, Component.literal("Drag the HUD text below to move it."),
-                    this.width / 2 - 205, 75, 0xFFFFFFFF, false);
-            graphics.text(this.font, Component.literal("Current position: X " + StreamStatConfig.DATA.x
-                    + " / Y " + StreamStatConfig.DATA.y), this.width / 2 - 205, 130, 0xFFBBBBBB, false);
-            graphics.text(this.font, Component.literal(currentPreviewText()),
-                    StreamStatConfig.DATA.x, StreamStatConfig.DATA.y, 0xFFFFFFFF, true);
+            graphics.text(this.font, Component.literal("Text Colour"), this.width / 2 - 195, 106, 0xFFFFFFFF, false);
+            graphics.text(this.font, Component.literal("Text Size (pixels, 6-36)"),
+                    this.width / 2 + 10, 106, 0xFFFFFFFF, false);
+            graphics.text(this.font, Component.literal("Background mode"), this.width / 2 - 195, 176, 0xFFFFFFFF, false);
+            graphics.text(this.font, Component.literal("Solid background colour"), this.width / 2 + 10, 176,
+                    0xFFFFFFFF, false);
+            graphics.text(this.font, Component.literal("Use #RRGGBB. The colour box is used in Solid mode."),
+                    this.width / 2 - 195, 235, 0xFFBBBBBB, false);
         }
-
     }
 }
