@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -24,6 +27,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class StreamStatOverlayClient implements ClientModInitializer {
+    private static final Logger LOGGER = LoggerFactory.getLogger("Stream Stat Overlay");
     private static final List<PendingPlacement> PENDING = new ArrayList<>();
     private static KeyMapping openMenuKey;
 
@@ -66,10 +70,12 @@ public final class StreamStatOverlayClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (openMenuKey.consumeClick() && client.player != null) {
-                if (client.gui.screen() instanceof StreamStatScreen) {
-                    client.gui.setScreen(null);
-                } else if (client.gui.screen() == null) {
-                    client.gui.setScreen(new StreamStatScreen());
+                try {
+                    if (client.gui.screen() == null) {
+                        client.gui.setScreen(new StreamStatScreen());
+                    }
+                } catch (Throwable error) {
+                    LOGGER.error("Could not open Stream Stat Overlay settings screen", error);
                 }
             }
 
