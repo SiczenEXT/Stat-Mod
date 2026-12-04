@@ -3,6 +3,7 @@ package com.siczenext.streamstat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
 import net.minecraft.client.gui.Font;
 
@@ -13,7 +14,7 @@ public final class StatHudRenderer {
 
     public static void render(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.options.hideGui) return;
+        if (client.player == null || client.gui.hud.isHidden()) return;
         draw(graphics, client.font, false);
     }
 
@@ -24,7 +25,7 @@ public final class StatHudRenderer {
             if (entry == null) continue;
             String label = (entry.label == null || entry.label.isBlank()) ? "Stat" : entry.label;
             String value = label + " : " + entry.count;
-            Component text = Component.literal(value).withStyle(style -> style.withFont(NUNITO));
+            Component text = Component.literal(value).withStyle(style -> style.withFont(new FontDescription.Resource(NUNITO)));
             int scalePx = Math.max(7, Math.min(48, cfg.textSize));
             float scale = scalePx / 9.0f;
             int textWidth = Math.max(24, font.width(text));
