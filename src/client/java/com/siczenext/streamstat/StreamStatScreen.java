@@ -38,7 +38,7 @@ public final class StreamStatScreen extends Screen {
         addButton("Done", center - 50, this.height - 38, 100, () -> {
             saveFields();
             StreamStatConfig.save();
-            this.minecraft.setScreen(null);
+            this.minecraft.gui.setScreen(null);
         });
     }
 
@@ -117,7 +117,7 @@ public final class StreamStatScreen extends Screen {
 
     private void changeTab(int nextTab) {
         saveFields();
-        this.minecraft.setScreen(new StreamStatScreen(nextTab, selected));
+        this.minecraft.gui.setScreen(new StreamStatScreen(nextTab, selected));
     }
 
     private void switchEntry(int direction) {
@@ -125,14 +125,14 @@ public final class StreamStatScreen extends Screen {
         int next = selected + direction;
         if (next < 0) next = StreamStatConfig.DATA.entries.size() - 1;
         if (next >= StreamStatConfig.DATA.entries.size()) next = 0;
-        this.minecraft.setScreen(new StreamStatScreen(tab, next));
+        this.minecraft.gui.setScreen(new StreamStatScreen(tab, next));
     }
 
     private void addCounter() {
         saveFields();
         StreamStatConfig.DATA.entries.add(new StreamStatConfig.Entry());
         StreamStatConfig.save();
-        this.minecraft.setScreen(new StreamStatScreen(0, StreamStatConfig.DATA.entries.size() - 1));
+        this.minecraft.gui.setScreen(new StreamStatScreen(0, StreamStatConfig.DATA.entries.size() - 1));
     }
 
     private void removeCounter() {
@@ -150,7 +150,7 @@ public final class StreamStatScreen extends Screen {
 
     private void openSame() {
         StreamStatConfig.save();
-        this.minecraft.setScreen(new StreamStatScreen(tab, selected));
+        this.minecraft.gui.setScreen(new StreamStatScreen(tab, selected));
     }
 
     private StreamStatConfig.Entry currentEntry() {
