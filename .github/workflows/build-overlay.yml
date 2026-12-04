@@ -26,14 +26,6 @@ jobs:
         with:
           gradle-version: '9.8.0'
 
-      - name: Add Nunito font and OFL license
-        shell: bash
-        run: |
-          set -euxo pipefail
-          mkdir -p src/main/resources/assets/streamstat/font
-          curl -fL --retry 3 'https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf' -o src/main/resources/assets/streamstat/font/nunito.ttf
-          curl -fL --retry 3 'https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/OFL.txt' -o src/main/resources/assets/streamstat/font/OFL-Nunito.txt
-          file src/main/resources/assets/streamstat/font/nunito.ttf
 
       - name: Build mod
         run: gradle --no-daemon clean build
