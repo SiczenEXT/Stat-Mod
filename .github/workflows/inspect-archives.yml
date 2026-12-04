@@ -1,0 +1,37 @@
+name: Inspect saved project archives
+on:
+  push:
+    branches: [build/stream-stat-overlay]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test all saved archives
+        shell: bash
+        run: |
+          set +e
+          mkdir -p /tmp/archive-tests
+          for dir in .bundle .raw .source; do
+            echo "===== $dir ====="
+            if [ ! -d "$dir" ]; then echo "missing"; continue; fi
+            cat "$dir"/*.b64 | tr -d '\n\r ' > "/tmp/archive-tests/$dir.b64"
+            base64 --decode "/tmp/archive-tests/$dir.b64" > "/tmp/archive-tests/$dir.bin" 2>"/tmp/archive-tests/$dir.base64.err"
+            echo "encoded bytes: $(wc -c < "/tmp/archive-tests/$dir.b64")"
+            echo "decoded bytes: $(wc -c < "/tmp/archive-tests/$dir.bin")"
+            echo "base64 errors:"; cat "/tmp/archive-tests/$dir.base64.err"
+            file "/tmp/archive-tests/$dir.bin"
+            echo "first bytes:"; xxd -l 32 "/tmp/archive-tests/$dir.bin"
+            echo "zip test:"; unzip -t "/tmp/archive-tests/$dir.bin" 2>&1 | tail -20
+            echo "zip listing:"; unzip -l "/tmp/archive-tests/$dir.bin" 2>&1 | head -50
+          done
+      - name: Upload archive probes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stream-stat-overlay-archive-probes
+          path: /tmp/archive-tests/
+          if-no-files-found: warn
