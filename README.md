@@ -7,8 +7,8 @@ A client-side Fabric HUD counter mod for Minecraft 26.3.
 - Add, remove, and cycle between multiple counters.
 - Open the settings with the configurable **O** keybind (also editable in Minecraft Controls).
 - Drag the HUD in the Position tab.
-- Nunito font, adjustable size and text color, weight choices, shadow offsets/color/depth, and transparent or solid background with opacity.
-- Counts and visual settings are saved in `config/stream-stat-overlay.json`.
+- Uses Minecraft's default font and standard white text with vanilla shadow.
+- Counts and HUD position are saved in `config/stream-stat-overlay.json`.
 
 ## Build
 Requires Java 25 and Gradle 9.6+.
