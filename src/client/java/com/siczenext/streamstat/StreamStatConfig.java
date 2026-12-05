@@ -76,12 +76,28 @@ public final class StreamStatConfig {
     }
 
     public static void increment(String blockId, String mode) {
-        if (!DATA.enabled) return;
+        if (!DATA.enabled || DATA.entries == null) return;
         boolean changed = false;
         for (Entry entry : DATA.entries) {
             if (entry != null && mode.equalsIgnoreCase(entry.mode)
                     && blockId.equalsIgnoreCase(entry.blockId == null ? "" : entry.blockId.trim())) {
                 entry.count++;
+                changed = true;
+            }
+        }
+        if (changed) save();
+    }
+
+    /**
+     * Adds to every counter using a non-block tracking mode.
+     * Amount is used by Item Pickup so a stack of 12 adds 12, not 1.
+     */
+    public static void incrementMode(String mode, int amount) {
+        if (!DATA.enabled || DATA.entries == null || amount <= 0) return;
+        boolean changed = false;
+        for (Entry entry : DATA.entries) {
+            if (entry != null && mode.equalsIgnoreCase(entry.mode)) {
+                entry.count += amount;
                 changed = true;
             }
         }
