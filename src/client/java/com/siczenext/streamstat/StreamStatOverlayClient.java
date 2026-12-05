@@ -30,6 +30,7 @@ public final class StreamStatOverlayClient implements ClientModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Stream Stat Overlay");
     private static final List<PendingPlacement> PENDING = new ArrayList<>();
     private static KeyMapping openMenuKey;
+    private static KeyMapping toggleOverlayKey;
 
     @Override
     public void onInitializeClient() {
@@ -41,6 +42,12 @@ public final class StreamStatOverlayClient implements ClientModInitializer {
                 "key.streamstat.open_config",
                 InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_O,
+                category
+        ));
+        toggleOverlayKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+                "key.streamstat.toggle_hud",
+                InputConstants.Type.KEYBOARD,
+                InputConstants.KEY_F8,
                 category
         ));
 
@@ -69,6 +76,12 @@ public final class StreamStatOverlayClient implements ClientModInitializer {
         });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (toggleOverlayKey.consumeClick() && client.player != null && client.gui.screen() == null) {
+                StreamStatConfig.DATA.enabled = !StreamStatConfig.DATA.enabled;
+                StreamStatConfig.save();
+                LOGGER.info("Stream Stat Overlay {}", StreamStatConfig.DATA.enabled ? "enabled" : "disabled");
+            }
+
             if (openMenuKey.consumeClick() && client.player != null) {
                 try {
                     if (client.gui.screen() == null) {
@@ -79,7 +92,7 @@ public final class StreamStatOverlayClient implements ClientModInitializer {
                 }
             }
 
-            if (client.level == null || client.player == null) {
+            if (client.level == null || client.player == null || !StreamStatConfig.DATA.enabled) {
                 PENDING.clear();
                 return;
             }
