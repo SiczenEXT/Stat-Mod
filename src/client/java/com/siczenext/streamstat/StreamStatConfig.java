@@ -19,6 +19,7 @@ public final class StreamStatConfig {
 
     public static final class Data {
         public List<Entry> entries = new ArrayList<>();
+        public boolean enabled = true;
 
         // Shared appearance settings.
         public int textColor = 0xFFFFFFFF;
@@ -74,6 +75,7 @@ public final class StreamStatConfig {
     }
 
     public static void increment(String blockId, String mode) {
+        if (!DATA.enabled) return;
         boolean changed = false;
         for (Entry entry : DATA.entries) {
             if (entry != null && mode.equalsIgnoreCase(entry.mode)
