@@ -1,4 +1,5 @@
 {
   "key.streamstat.open_config": "Open Stream Stat Overlay settings",
+  "key.streamstat.toggle_hud": "Toggle Stream Stat Overlay",
   "key.category.streamstat.general": "Stream Stat Overlay"
 }
