@@ -31,6 +31,8 @@ public final class StreamStatConfig {
     public static final class Entry {
         public String label = "Deepslate";
         public String blockId = "minecraft:deepslate";
+        public String mobId = "minecraft:zombie";
+        public String itemId = "minecraft:diamond";
         public String mode = "MINED";
         public int count = 0;
 
@@ -53,6 +55,8 @@ public final class StreamStatConfig {
                         if (entry == null) continue;
                         entry.x = Math.max(0, entry.x);
                         entry.y = Math.max(0, entry.y);
+                        if (entry.mobId == null || entry.mobId.isBlank()) entry.mobId = "minecraft:zombie";
+                        if (entry.itemId == null || entry.itemId.isBlank()) entry.itemId = "minecraft:diamond";
                     }
                     return loaded;
                 }
@@ -89,18 +93,32 @@ public final class StreamStatConfig {
     }
 
     /**
-     * Adds to every counter using a non-block tracking mode.
-     * Amount is used by Item Pickup so a stack of 12 adds 12, not 1.
+     * Increments only counters whose selected registry ID matches the event.
+     * Item pickup passes the number of items taken from the dropped stack.
      */
-    public static void incrementMode(String mode, int amount) {
-        if (!DATA.enabled || DATA.entries == null || amount <= 0) return;
+    public static void incrementTracked(String mode, String registryId, int amount) {
+        if (!DATA.enabled || DATA.entries == null || amount <= 0 || registryId == null) return;
+        String actualId = registryId.trim().toLowerCase();
         boolean changed = false;
+
         for (Entry entry : DATA.entries) {
-            if (entry != null && mode.equalsIgnoreCase(entry.mode)) {
+            if (entry == null || !mode.equalsIgnoreCase(entry.mode)) continue;
+
+            String configuredId;
+            if ("MOB_KILL".equalsIgnoreCase(mode)) {
+                configuredId = entry.mobId;
+            } else if ("ITEM_PICKUP".equalsIgnoreCase(mode)) {
+                configuredId = entry.itemId;
+            } else {
+                configuredId = entry.blockId;
+            }
+
+            if (configuredId != null && actualId.equals(configuredId.trim().toLowerCase())) {
                 entry.count += amount;
                 changed = true;
             }
         }
+
         if (changed) save();
     }
 }
