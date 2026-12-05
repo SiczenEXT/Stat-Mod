@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityCombatEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
 import net.minecraft.client.KeyMapping;
@@ -25,6 +26,8 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Mob;
 
 public final class StreamStatOverlayClient implements ClientModInitializer {
     private static final Logger LOGGER = LoggerFactory.getLogger("Stream Stat Overlay");
@@ -60,6 +63,17 @@ public final class StreamStatOverlayClient implements ClientModInitializer {
         ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> {
             if (player == Minecraft.getInstance().player) {
                 StreamStatConfig.increment(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(), "MINED");
+            }
+        });
+
+        // Only count kills credited to this local player's integrated-server player.
+        ServerEntityCombatEvents.AFTER_KILLED_OTHER_ENTITY.register((level, killer, killed, damageSource) -> {
+            Minecraft client = Minecraft.getInstance();
+            if (killer instanceof ServerPlayer serverPlayer
+                    && client.player != null
+                    && serverPlayer.getUUID().equals(client.player.getUUID())
+                    && killed instanceof Mob) {
+                StreamStatConfig.incrementMode("MOB_KILL", 1);
             }
         });
 
