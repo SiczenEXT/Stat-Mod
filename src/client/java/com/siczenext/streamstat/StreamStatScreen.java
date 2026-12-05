@@ -12,7 +12,7 @@ public final class StreamStatScreen extends Screen {
     private int selected;
 
     private EditBox labelBox;
-    private EditBox blockBox;
+    private EditBox targetIdBox;
     private EditBox textColorBox;
     private EditBox textSizeBox;
     private EditBox backgroundColorBox;
@@ -62,20 +62,13 @@ public final class StreamStatScreen extends Screen {
 
         addButton("Reset Count", center - 85, 137, 170, () -> resetCount());
 
-        labelBox = addEditBox(entry.label, center - 205, 190, 195, "Deepslate");
-        blockBox = isBlockMode(entry.mode)
-                ? addEditBox(entry.blockId, center + 10, 190, 195, "minecraft:deepslate")
-                : null;
+        labelBox = addEditBox(entry.label, center - 205, 190, 195, "Counter name");
+        targetIdBox = addEditBox(getTargetId(entry), center + 10, 190, 195, idHint(entry.mode));
 
         addButton("Tracking: " + modeName(entry.mode), center - 205, 240, 195, () -> {
             saveFields();
             StreamStatConfig.Entry active = currentEntry();
             active.mode = nextMode(active.mode);
-            if (!isBlockMode(active.mode)) {
-                active.blockId = "";
-            } else if (active.blockId == null || active.blockId.isBlank()) {
-                active.blockId = "minecraft:deepslate";
-            }
             openSame();
         });
     }
@@ -267,10 +260,16 @@ public final class StreamStatScreen extends Screen {
         StreamStatConfig.Entry entry = currentEntry();
         if (labelBox != null) entry.label = labelBox.getValue().trim();
 
-        if (blockBox != null) {
-            String block = blockBox.getValue().trim().toLowerCase();
-            if (!block.isBlank()) {
-                entry.blockId = block.contains(":") ? block : "minecraft:" + block;
+        if (targetIdBox != null) {
+            String id = targetIdBox.getValue().trim().toLowerCase();
+            if (!id.isBlank()) {
+                if ("MOB_KILL".equalsIgnoreCase(entry.mode)) {
+                    entry.mobId = normalizeId(id);
+                } else if ("ITEM_PICKUP".equalsIgnoreCase(entry.mode)) {
+                    entry.itemId = normalizeId(id);
+                } else {
+                    entry.blockId = normalizeId(id);
+                }
             }
         }
 
@@ -305,6 +304,28 @@ public final class StreamStatScreen extends Screen {
 
     private static boolean isBlockMode(String mode) {
         return "MINED".equalsIgnoreCase(mode) || "PLACED".equalsIgnoreCase(mode);
+    }
+
+    private static String getTargetId(StreamStatConfig.Entry entry) {
+        if ("MOB_KILL".equalsIgnoreCase(entry.mode)) return entry.mobId;
+        if ("ITEM_PICKUP".equalsIgnoreCase(entry.mode)) return entry.itemId;
+        return entry.blockId;
+    }
+
+    private static String idHint(String mode) {
+        if ("MOB_KILL".equalsIgnoreCase(mode)) return "minecraft:zombie";
+        if ("ITEM_PICKUP".equalsIgnoreCase(mode)) return "minecraft:diamond";
+        return "minecraft:deepslate";
+    }
+
+    private static String idLabel(String mode) {
+        if ("MOB_KILL".equalsIgnoreCase(mode)) return "Mob ID";
+        if ("ITEM_PICKUP".equalsIgnoreCase(mode)) return "Item ID";
+        return "Block ID";
+    }
+
+    private static String normalizeId(String id) {
+        return id.contains(":") ? id : "minecraft:" + id;
     }
 
     private static int parseInt(String value, int fallback) {
@@ -358,8 +379,7 @@ public final class StreamStatScreen extends Screen {
             graphics.text(this.font, Component.literal("Counter " + (selected + 1) + " of " + StreamStatConfig.DATA.entries.size()),
                     this.width / 2 - 205, 85, 0xFFBBBBBB, false);
             graphics.text(this.font, Component.literal("Overlay name"), this.width / 2 - 205, 171, 0xFFFFFFFF, false);
-            graphics.text(this.font,
-                    Component.literal(isBlockMode(currentEntry().mode) ? "Block ID" : "No block ID needed"),
+            graphics.text(this.font, Component.literal(idLabel(currentEntry().mode)),
                     this.width / 2 + 10, 171, 0xFFFFFFFF, false);
         } else if (tab == 1) {
             renderPositionPreview(graphics);
