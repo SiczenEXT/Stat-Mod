@@ -34,9 +34,10 @@ public final class StreamStatConfig {
         public String mode = "MINED";
         public int count = 0;
 
-        // Each counter has its own position.
-        public String anchor = "TOP_LEFT";
-        public int margin = 8;
+        // Exact top-left position in scaled GUI pixels.
+        public int x = 0;
+        public int y = 0;
+        public boolean positionSet = false;
     }
 
     private static Data load() {
@@ -50,8 +51,8 @@ public final class StreamStatConfig {
                     loaded.textSize = Math.max(6, Math.min(36, loaded.textSize));
                     for (Entry entry : loaded.entries) {
                         if (entry == null) continue;
-                        if (entry.anchor == null || entry.anchor.isBlank()) entry.anchor = "TOP_LEFT";
-                        entry.margin = Math.max(0, Math.min(64, entry.margin));
+                        entry.x = Math.max(0, entry.x);
+                        entry.y = Math.max(0, entry.y);
                     }
                     return loaded;
                 }
