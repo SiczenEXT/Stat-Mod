@@ -63,12 +63,19 @@ public final class StreamStatScreen extends Screen {
         addButton("Reset Count", center - 85, 137, 170, () -> resetCount());
 
         labelBox = addEditBox(entry.label, center - 205, 190, 195, "Deepslate");
-        blockBox = addEditBox(entry.blockId, center + 10, 190, 195, "minecraft:deepslate");
+        blockBox = isBlockMode(entry.mode)
+                ? addEditBox(entry.blockId, center + 10, 190, 195, "minecraft:deepslate")
+                : null;
 
         addButton("Tracking: " + modeName(entry.mode), center - 205, 240, 195, () -> {
             saveFields();
             StreamStatConfig.Entry active = currentEntry();
-            active.mode = "MINED".equalsIgnoreCase(active.mode) ? "PLACED" : "MINED";
+            active.mode = nextMode(active.mode);
+            if (!isBlockMode(active.mode)) {
+                active.blockId = "";
+            } else if (active.blockId == null || active.blockId.isBlank()) {
+                active.blockId = "minecraft:deepslate";
+            }
             openSame();
         });
     }
@@ -283,7 +290,21 @@ public final class StreamStatScreen extends Screen {
     }
 
     private static String modeName(String mode) {
-        return "PLACED".equalsIgnoreCase(mode) ? "Block Placed" : "Block Mined";
+        if ("PLACED".equalsIgnoreCase(mode)) return "Block Placed";
+        if ("MOB_KILL".equalsIgnoreCase(mode)) return "Mob Kill";
+        if ("ITEM_PICKUP".equalsIgnoreCase(mode)) return "Item Pickup";
+        return "Block Mined";
+    }
+
+    private static String nextMode(String mode) {
+        if ("MINED".equalsIgnoreCase(mode)) return "PLACED";
+        if ("PLACED".equalsIgnoreCase(mode)) return "MOB_KILL";
+        if ("MOB_KILL".equalsIgnoreCase(mode)) return "ITEM_PICKUP";
+        return "MINED";
+    }
+
+    private static boolean isBlockMode(String mode) {
+        return "MINED".equalsIgnoreCase(mode) || "PLACED".equalsIgnoreCase(mode);
     }
 
     private static int parseInt(String value, int fallback) {
@@ -337,7 +358,9 @@ public final class StreamStatScreen extends Screen {
             graphics.text(this.font, Component.literal("Counter " + (selected + 1) + " of " + StreamStatConfig.DATA.entries.size()),
                     this.width / 2 - 205, 85, 0xFFBBBBBB, false);
             graphics.text(this.font, Component.literal("Overlay name"), this.width / 2 - 205, 171, 0xFFFFFFFF, false);
-            graphics.text(this.font, Component.literal("Block ID"), this.width / 2 + 10, 171, 0xFFFFFFFF, false);
+            graphics.text(this.font,
+                    Component.literal(isBlockMode(currentEntry().mode) ? "Block ID" : "No block ID needed"),
+                    this.width / 2 + 10, 171, 0xFFFFFFFF, false);
         } else if (tab == 1) {
             renderPositionPreview(graphics);
         } else {
