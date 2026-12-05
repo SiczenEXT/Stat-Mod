@@ -4,6 +4,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public final class StreamStatScreen extends Screen {
@@ -78,14 +79,6 @@ public final class StreamStatScreen extends Screen {
         addButton("Previous Counter", center - 200, 96, 120, () -> switchEntry(-1));
         addButton("Next Counter", center - 60, 96, 120, () -> switchEntry(1));
         addButton("Reset Position", center + 80, 96, 120, () -> {
-            StreamStatConfig.Entry active = currentEntry();
-            active.x = 0;
-            active.y = 0;
-            active.positionSet = true;
-            StreamStatConfig.save();
-            openSame();
-        });
-        addButton("Reset This Counter Position", center - 90, this.height - 68, 180, () -> {
             StreamStatConfig.Entry active = currentEntry();
             active.x = 0;
             active.y = 0;
@@ -183,8 +176,12 @@ public final class StreamStatScreen extends Screen {
 
 
     @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (tab == 1 && button == 0) {
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double mouseX = event.x();
+        double mouseY = event.y();
+
+        // Minecraft 26.3 uses SDL-style mouse button numbers: 1 is left click.
+        if (tab == 1 && event.button() == 1) {
             PreviewBounds preview = previewBounds();
             if (mouseX >= preview.x && mouseX <= preview.x + preview.screenWidth
                     && mouseY >= preview.y && mouseY <= preview.y + preview.screenHeight) {
@@ -213,36 +210,36 @@ public final class StreamStatScreen extends Screen {
                 }
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseClicked(event, doubleClick);
     }
 
     @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (tab == 1 && draggingPosition && button == 0) {
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (tab == 1 && draggingPosition && event.button() == 1) {
             PreviewBounds preview = previewBounds();
             StreamStatConfig.Data cfg = StreamStatConfig.DATA;
             StreamStatConfig.Entry entry = currentEntry();
             int panelWidth = StatHudRenderer.getScaledPanelWidth(this.font, cfg);
             int panelHeight = StatHudRenderer.getScaledPanelHeight(cfg);
 
-            int x = (int) Math.round((mouseX - preview.x) / preview.scale - dragOffsetX);
-            int y = (int) Math.round((mouseY - preview.y) / preview.scale - dragOffsetY);
+            int x = (int) Math.round((event.x() - preview.x) / preview.scale - dragOffsetX);
+            int y = (int) Math.round((event.y() - preview.y) / preview.scale - dragOffsetY);
             entry.x = clamp(x, 0, Math.max(0, this.width - panelWidth));
             entry.y = clamp(y, 0, Math.max(0, this.height - panelHeight));
             entry.positionSet = true;
             return true;
         }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        return super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (tab == 1 && draggingPosition && button == 0) {
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (tab == 1 && draggingPosition && event.button() == 1) {
             draggingPosition = false;
             StreamStatConfig.save();
             return true;
         }
-        return super.mouseReleased(mouseX, mouseY, button);
+        return super.mouseReleased(event);
     }
 
     private PreviewBounds previewBounds() {
