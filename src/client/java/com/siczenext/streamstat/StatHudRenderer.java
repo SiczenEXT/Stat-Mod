@@ -20,6 +20,8 @@ public final class StatHudRenderer {
         if (client.player == null || client.gui.hud.isHidden()) return;
 
         StreamStatConfig.Data cfg = StreamStatConfig.DATA;
+        if (!cfg.enabled) return;
+
         Font font = client.font;
         int screenWidth = client.getWindow().getGuiScaledWidth();
         int screenHeight = client.getWindow().getGuiScaledHeight();
