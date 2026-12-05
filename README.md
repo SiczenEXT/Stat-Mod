@@ -18,3 +18,6 @@ gradle build
 ```
 
 The distributable mod is in `build/libs/stream-stat-overlay-1.0.0.jar`.
+
+- Choose a separate registry ID for each tracking mode: block ID, mob ID, or item ID.
+- Mob Kill counts only the selected mob type; Item Pickup counts the quantity collected for the selected item.
