@@ -73,7 +73,8 @@ public final class StreamStatOverlayClient implements ClientModInitializer {
                     && client.player != null
                     && serverPlayer.getUUID().equals(client.player.getUUID())
                     && killed instanceof Mob) {
-                StreamStatConfig.incrementMode("MOB_KILL", 1);
+                String mobId = BuiltInRegistries.ENTITY_TYPE.getKey(killed.getType()).toString();
+                StreamStatConfig.incrementTracked("MOB_KILL", mobId, 1);
             }
         });
 
