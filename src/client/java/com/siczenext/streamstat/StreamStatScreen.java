@@ -69,7 +69,8 @@ public final class StreamStatScreen extends Screen {
             saveFields();
             StreamStatConfig.Entry active = currentEntry();
             active.mode = nextMode(active.mode);
-            openSame();
+            // Rebuild directly: do not save the old ID text into the new mode.
+            this.minecraft.gui.setScreen(new StreamStatScreen(tab, selected));
         });
     }
 
