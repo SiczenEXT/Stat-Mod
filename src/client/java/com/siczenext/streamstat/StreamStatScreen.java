@@ -16,6 +16,10 @@ public final class StreamStatScreen extends Screen {
     private EditBox textSizeBox;
     private EditBox backgroundColorBox;
 
+    private boolean draggingPosition;
+    private double dragOffsetX;
+    private double dragOffsetY;
+
     public StreamStatScreen() {
         this(0, 0);
     }
@@ -69,24 +73,23 @@ public final class StreamStatScreen extends Screen {
     }
 
     private void initPosition(int center) {
-        StreamStatConfig.Entry entry = currentEntry();
+        StatHudRenderer.ensurePositions(StreamStatConfig.DATA, this.font);
 
-        addButton("Previous Counter", center - 170, 100, 150, () -> switchEntry(-1));
-        addButton("Next Counter", center + 20, 100, 150, () -> switchEntry(1));
-
-        addButton(anchorButtonLabel(entry, "TOP_LEFT", "Top Left"),
-                center - 195, 160, 185, () -> setAnchor("TOP_LEFT"));
-        addButton(anchorButtonLabel(entry, "TOP_RIGHT", "Top Right"),
-                center + 10, 160, 185, () -> setAnchor("TOP_RIGHT"));
-        addButton(anchorButtonLabel(entry, "BOTTOM_LEFT", "Bottom Left"),
-                center - 195, 195, 185, () -> setAnchor("BOTTOM_LEFT"));
-        addButton(anchorButtonLabel(entry, "BOTTOM_RIGHT", "Bottom Right"),
-                center + 10, 195, 185, () -> setAnchor("BOTTOM_RIGHT"));
-
-        addButton("Reset This Counter Position", center - 100, 245, 200, () -> {
+        addButton("Previous Counter", center - 200, 96, 120, () -> switchEntry(-1));
+        addButton("Next Counter", center - 60, 96, 120, () -> switchEntry(1));
+        addButton("Reset Position", center + 80, 96, 120, () -> {
             StreamStatConfig.Entry active = currentEntry();
-            active.anchor = "TOP_LEFT";
-            active.margin = 8;
+            active.x = 0;
+            active.y = 0;
+            active.positionSet = true;
+            StreamStatConfig.save();
+            openSame();
+        });
+        addButton("Reset This Counter Position", center - 90, this.height - 68, 180, () -> {
+            StreamStatConfig.Entry active = currentEntry();
+            active.x = 0;
+            active.y = 0;
+            active.positionSet = true;
             StreamStatConfig.save();
             openSame();
         });
@@ -105,19 +108,6 @@ public final class StreamStatScreen extends Screen {
                     openSame();
                 });
         backgroundColorBox = addEditBox(hex(cfg.backgroundColor), center + 10, 195, 185, "#202020");
-    }
-
-    private String anchorButtonLabel(StreamStatConfig.Entry entry, String anchor, String label) {
-        return anchor.equalsIgnoreCase(entry.anchor) ? "[Selected] " + label : label;
-    }
-
-    private void setAnchor(String anchor) {
-        saveFields();
-        StreamStatConfig.Entry entry = currentEntry();
-        entry.anchor = anchor;
-        entry.margin = 8;
-        StreamStatConfig.save();
-        openSame();
     }
 
     private void addButton(String text, int x, int y, int width, Runnable action) {
@@ -187,9 +177,87 @@ public final class StreamStatScreen extends Screen {
         }
         selected = Math.max(0, Math.min(selected, StreamStatConfig.DATA.entries.size() - 1));
         StreamStatConfig.Entry entry = StreamStatConfig.DATA.entries.get(selected);
-        if (entry.anchor == null || entry.anchor.isBlank()) entry.anchor = "TOP_LEFT";
+        if (!entry.positionSet) StatHudRenderer.ensurePositions(StreamStatConfig.DATA, this.font);
         return entry;
     }
+
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (tab == 1 && button == 0) {
+            PreviewBounds preview = previewBounds();
+            if (mouseX >= preview.x && mouseX <= preview.x + preview.screenWidth
+                    && mouseY >= preview.y && mouseY <= preview.y + preview.screenHeight) {
+                StreamStatConfig.Data cfg = StreamStatConfig.DATA;
+                int panelWidth = StatHudRenderer.getScaledPanelWidth(this.font, cfg);
+                int panelHeight = StatHudRenderer.getScaledPanelHeight(cfg);
+
+                for (int i = cfg.entries.size() - 1; i >= 0; i--) {
+                    StreamStatConfig.Entry entry = cfg.entries.get(i);
+                    if (entry == null) continue;
+
+                    int x = clamp(entry.x, 0, Math.max(0, this.width - panelWidth));
+                    int y = clamp(entry.y, 0, Math.max(0, this.height - panelHeight));
+                    double left = preview.x + x * preview.scale;
+                    double top = preview.y + y * preview.scale;
+                    double right = left + panelWidth * preview.scale;
+                    double bottom = top + panelHeight * preview.scale;
+
+                    if (mouseX >= left && mouseX <= right && mouseY >= top && mouseY <= bottom) {
+                        selected = i;
+                        draggingPosition = true;
+                        dragOffsetX = (mouseX - left) / preview.scale;
+                        dragOffsetY = (mouseY - top) / preview.scale;
+                        return true;
+                    }
+                }
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (tab == 1 && draggingPosition && button == 0) {
+            PreviewBounds preview = previewBounds();
+            StreamStatConfig.Data cfg = StreamStatConfig.DATA;
+            StreamStatConfig.Entry entry = currentEntry();
+            int panelWidth = StatHudRenderer.getScaledPanelWidth(this.font, cfg);
+            int panelHeight = StatHudRenderer.getScaledPanelHeight(cfg);
+
+            int x = (int) Math.round((mouseX - preview.x) / preview.scale - dragOffsetX);
+            int y = (int) Math.round((mouseY - preview.y) / preview.scale - dragOffsetY);
+            entry.x = clamp(x, 0, Math.max(0, this.width - panelWidth));
+            entry.y = clamp(y, 0, Math.max(0, this.height - panelHeight));
+            entry.positionSet = true;
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (tab == 1 && draggingPosition && button == 0) {
+            draggingPosition = false;
+            StreamStatConfig.save();
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    private PreviewBounds previewBounds() {
+        int areaWidth = Math.max(80, Math.min(460, this.width - 32));
+        int areaHeight = Math.max(60, Math.min(235, this.height - 245));
+        int areaY = 145;
+        float scale = Math.min(areaWidth / (float) this.width, areaHeight / (float) this.height);
+        float screenWidth = this.width * scale;
+        float screenHeight = this.height * scale;
+        float x = (this.width - screenWidth) / 2.0f;
+        float y = areaY + (areaHeight - screenHeight) / 2.0f;
+        return new PreviewBounds(x, y, scale, screenWidth, screenHeight);
+    }
+
+    private record PreviewBounds(float x, float y, float scale, float screenWidth, float screenHeight) { }
 
     private void saveFields() {
         StreamStatConfig.Entry entry = currentEntry();
@@ -253,6 +321,7 @@ public final class StreamStatScreen extends Screen {
     public void onClose() {
         saveFields();
         StreamStatConfig.save();
+        draggingPosition = false;
         super.onClose();
     }
 
@@ -273,13 +342,7 @@ public final class StreamStatScreen extends Screen {
             graphics.text(this.font, Component.literal("Overlay name"), this.width / 2 - 205, 171, 0xFFFFFFFF, false);
             graphics.text(this.font, Component.literal("Block ID"), this.width / 2 + 10, 171, 0xFFFFFFFF, false);
         } else if (tab == 1) {
-            StreamStatConfig.Entry entry = currentEntry();
-            graphics.text(this.font, Component.literal("Position for: " + entry.label),
-                    this.width / 2 - 170, 75, 0xFFFFFFFF, false);
-            graphics.text(this.font, Component.literal("Each counter can use a different corner."),
-                    this.width / 2 - 170, 85, 0xFFBBBBBB, false);
-            graphics.text(this.font, Component.literal("Selected position: " + entry.anchor.replace('_', ' ')),
-                    this.width / 2 - 170, 280, 0xFFBBBBBB, false);
+            renderPositionPreview(graphics);
         } else {
             graphics.text(this.font, Component.literal("Text Colour"), this.width / 2 - 195, 106, 0xFFFFFFFF, false);
             graphics.text(this.font, Component.literal("Text Size (pixels, 6-36)"),
@@ -291,4 +354,60 @@ public final class StreamStatScreen extends Screen {
                     this.width / 2 - 195, 235, 0xFFBBBBBB, false);
         }
     }
+
+    private void renderPositionPreview(GuiGraphicsExtractor graphics) {
+        StreamStatConfig.Data cfg = StreamStatConfig.DATA;
+        StatHudRenderer.ensurePositions(cfg, this.font);
+        PreviewBounds preview = previewBounds();
+
+        graphics.text(this.font, Component.literal("Drag a counter in the preview to move it anywhere."),
+                this.width / 2 - 170, 126, 0xFFDDDDDD, false);
+
+        int left = (int) Math.floor(preview.x);
+        int top = (int) Math.floor(preview.y);
+        int right = (int) Math.ceil(preview.x + preview.screenWidth);
+        int bottom = (int) Math.ceil(preview.y + preview.screenHeight);
+
+        graphics.fill(left, top, right, bottom, 0xFF080808);
+        graphics.fill(left, top, right, top + 1, 0xFF777777);
+        graphics.fill(left, bottom - 1, right, bottom, 0xFF777777);
+        graphics.fill(left, top, left + 1, bottom, 0xFF777777);
+        graphics.fill(right - 1, top, right, bottom, 0xFF777777);
+
+        int panelWidth = StatHudRenderer.getScaledPanelWidth(this.font, cfg);
+        int panelHeight = StatHudRenderer.getScaledPanelHeight(cfg);
+        float drawScale = StatHudRenderer.getTextScale(cfg) * preview.scale;
+
+        for (int i = 0; i < cfg.entries.size(); i++) {
+            StreamStatConfig.Entry entry = cfg.entries.get(i);
+            if (entry == null) continue;
+
+            int x = clamp(entry.x, 0, Math.max(0, this.width - panelWidth));
+            int y = clamp(entry.y, 0, Math.max(0, this.height - panelHeight));
+            float drawX = preview.x + x * preview.scale;
+            float drawY = preview.y + y * preview.scale;
+            int boxWidth = Math.max(1, (int) Math.ceil(panelWidth * preview.scale));
+            int boxHeight = Math.max(1, (int) Math.ceil(panelHeight * preview.scale));
+
+            if (i == selected) {
+                int outlineLeft = (int) Math.floor(drawX) - 2;
+                int outlineTop = (int) Math.floor(drawY) - 2;
+                int outlineRight = (int) Math.ceil(drawX + boxWidth) + 2;
+                int outlineBottom = (int) Math.ceil(drawY + boxHeight) + 2;
+                graphics.fill(outlineLeft, outlineTop, outlineRight, outlineTop + 1, 0xFFFFFF55);
+                graphics.fill(outlineLeft, outlineBottom - 1, outlineRight, outlineBottom, 0xFFFFFF55);
+                graphics.fill(outlineLeft, outlineTop, outlineLeft + 1, outlineBottom, 0xFFFFFF55);
+                graphics.fill(outlineRight - 1, outlineTop, outlineRight, outlineBottom, 0xFFFFFF55);
+            }
+
+            StatHudRenderer.renderCounter(graphics, this.font, cfg, entry,
+                    drawX, drawY, drawScale);
+        }
+
+        StreamStatConfig.Entry entry = currentEntry();
+        graphics.text(this.font, Component.literal("Selected: " + entry.label + "  |  X: " + entry.x + "  Y: " + entry.y),
+                this.width / 2 - 170, this.height - 88, 0xFFBBBBBB, false);
+    }
+
+
 }
